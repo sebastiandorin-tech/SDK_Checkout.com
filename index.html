@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kettle &amp; Crumb · Braze Web SDK Demo</title>
+<meta name="claude:search" content="Demo website for a fictional neighborhood coffee shop, Kettle and Crumb, showing Braze Web SDK features: in-app messages, Content Cards and Banners loaded from the Braze CDN. Visitors browse a menu, add items to a cart and see a feed of cards. Looks like a simple cafe landing page with a presenter panel.">
+<!-- Braze Web SDK via CDN -->
+<script src="https://js.appboycdn.com/web-sdk/6.6/braze.min.js"></script>
+<style>
+  :root {
+    --cream: #fbf6ee;
+    --paper: #fffdf9;
+    --ink: #2b2118;
+    --muted: #7a6a5b;
+    --accent: #b5532c;
+    --accent-dark: #8f3e1d;
+    --sage: #6f8567;
+    --line: #eadfce;
+    --warn: #fff4cc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Helvetica Neue", Arial, sans-serif;
+    background: var(--cream); color: var(--ink); line-height: 1.5;
+  }
+  h1, h2, h3, h4 { font-family: Georgia, "Times New Roman", serif; margin: 0 0 .4em; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* Header */
+  header.site {
+    position: sticky; top: 0; z-index: 50; background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  header.site .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .logo { font-family: Georgia, serif; font-size: 22px; font-weight: bold; color: var(--ink); text-decoration: none; }
+  .logo span { color: var(--accent); }
+  nav a { margin-left: 22px; color: var(--ink); text-decoration: none; font-size: 15px; }
+  nav a:hover { color: var(--accent); }
+  .cart-btn {
+    margin-left: 22px; background: var(--ink); color: #fff; border: 0; border-radius: 999px;
+    padding: 8px 14px; font-size: 14px; cursor: pointer;
+  }
+  .cart-btn b { background: var(--accent); border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+
+  /* Setup notice */
+  .notice { background: var(--warn); border-bottom: 1px solid #f0dc8f; font-size: 14px; }
+  .notice .wrap { padding-top: 10px; padding-bottom: 10px; }
+  .notice code { background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 4px; }
+
+  /* Banner slot (Braze Banner placement) */
+  .banner-slot { margin: 24px 0 0; min-height: 0; }
+  .banner-slot:empty { display: none; }
+  .banner-placeholder {
+    border: 2px dashed #d9c9b1; border-radius: 10px; padding: 14px 18px;
+    color: var(--muted); font-size: 14px; text-align: center; background: rgba(255,255,255,.5);
+  }
+  .banner-placeholder code { font-size: 12px; }
+
+  /* Hero */
+  .hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center; padding: 56px 0 32px; }
+  .hero h1 { font-size: 46px; line-height: 1.1; }
+  .hero p { font-size: 18px; color: var(--muted); }
+  .btn {
+    display: inline-block; background: var(--accent); color: #fff; border: 0; border-radius: 8px;
+    padding: 12px 20px; font-size: 16px; cursor: pointer; text-decoration: none;
+  }
+  .btn:hover { background: var(--accent-dark); }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--ink); margin-left: 10px; }
+  .hero-art {
+    height: 340px; border-radius: 18px; background:
+      radial-gradient(circle at 30% 30%, #e9b98f 0, transparent 40%),
+      radial-gradient(circle at 75% 70%, #9fb08f 0, transparent 45%),
+      linear-gradient(135deg, #f3e3cc, #e7d2b5);
+    display: flex; align-items: center; justify-content: center; font-size: 84px;
+    box-shadow: 0 14px 40px rgba(60,40,20,.12);
+  }
+
+  /* Sections */
+  section.block { padding: 36px 0; }
+  .section-title { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; }
+  .section-title h2 { font-size: 30px; }
+  .muted { color: var(--muted); font-size: 14px; }
+
+  .layout { display: grid; grid-template-columns: 2fr 1fr; gap: 28px; align-items: start; }
+
+  /* Menu */
+  .menu { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .item {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .item .emoji { font-size: 34px; }
+  .item h3 { font-size: 19px; margin-top: 6px; }
+  .item p { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+  .item-foot { display: flex; justify-content: space-between; align-items: center; }
+  .price { font-weight: bold; }
+  .add {
+    background: var(--sage); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px;
+    cursor: pointer; font-size: 14px;
+  }
+  .add:hover { background: #5b6f52; }
+
+  /* Content Cards feed */
+  .feed { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .feed-head { font-family: Georgia, serif; font-size: 18px; margin-bottom: 12px; }
+  .card {
+    border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 14px; background: #fff;
+  }
+  .card img { width: 100%; height: 130px; object-fit: cover; display: block; }
+  .card-body { padding: 14px; }
+  .card-body h4 { font-size: 16px; }
+  .card-body p { font-size: 14px; color: var(--muted); margin: 0 0 10px; }
+  .card-actions { display: flex; gap: 12px; align-items: center; font-size: 14px; }
+  .card-actions button {
+    background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; text-decoration: underline;
+  }
+  .tag { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--sage); font-weight: bold; margin-bottom: 4px; }
+
+  /* About */
+  .about { background: var(--ink); color: #f5ece0; border-radius: 18px; padding: 40px; }
+  .about h2 { color: #fff; font-size: 30px; }
+  .about p { color: #d8ccbc; max-width: 640px; }
+  .about .stats { display: flex; gap: 40px; margin-top: 20px; }
+  .about .stats div { font-size: 14px; color: #bfb19f; }
+  .about .stats strong { display: block; font-size: 28px; color: #fff; font-family: Georgia, serif; }
+
+  footer { padding: 36px 0; color: var(--muted); font-size: 14px; text-align: center; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(120px);
+    background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px;
+    transition: transform .3s ease; z-index: 200;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Demo-only in-app modal (used when no API key is configured) */
+  .mock-iam {
+    position: fixed; inset: 0; background: rgba(20,12,6,.45); display: none;
+    align-items: center; justify-content: center; z-index: 300;
+  }
+  .mock-iam.open { display: flex; }
+  .mock-iam .box {
+    background: #fff; border-radius: 16px; width: min(420px, 92vw); padding: 28px; text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,.25);
+  }
+  .mock-iam .box h3 { font-size: 24px; }
+  .mock-iam .box p { color: var(--muted); }
+
+  /* Presenter panel */
+  .panel-toggle {
+    position: fixed; right: 18px; bottom: 18px; z-index: 150; background: var(--sage); color: #fff;
+    border: 0; border-radius: 999px; padding: 10px 16px; cursor: pointer; font-size: 14px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.18);
+  }
+  .panel {
+    position: fixed; right: 18px; bottom: 70px; width: 340px; max-height: 70vh; overflow: auto;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px; z-index: 150;
+    box-shadow: 0 14px 40px rgba(0,0,0,.2); display: none; font-size: 14px;
+  }
+  .panel.open { display: block; }
+  .panel h4 { font-size: 16px; margin-bottom: 6px; }
+  .panel .row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+  .panel .btns { display: grid; gap: 8px; margin: 12px 0; }
+  .panel .btns button {
+    background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; text-align: left; cursor: pointer; font-size: 13px;
+  }
+  .panel .btns button:hover { border-color: var(--accent); }
+  .panel pre {
+    background: #1f1812; color: #d8c9b3; border-radius: 8px; padding: 10px; font-size: 11px;
+    max-height: 180px; overflow: auto; white-space: pre-wrap; margin: 0;
+  }
+  .panel form { display: flex; gap: 6px; margin-top: 8px; }
+  .panel input {
+    flex: 1; border: 1px solid var(--line); border-radius: 6px; padding: 7px; font-size: 13px;
+  }
+  .panel .mini {
+    background: var(--ink); color: #fff; border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer; font-size: 13px;
+  }
+
+  @media (max-width: 860px) {
+    .hero, .layout { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 36px; }
+    .menu { grid-template-columns: 1fr; }
+    nav { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ CONFIGURATION: replace with values from Braze dashboard > Settings > App Settings ============ -->
+<script>
+  window.BRAZE_CONFIG = {
+    apiKey: '00c3b230-71de-46f7-b762-c4adb8159668', // Web SDK API key from your Braze workspace
+    baseUrl: 'sdk.iad-06.braze.com',   // SDK endpoint for the iad-06 cluster (no https://)
+    demoUserId: 'demo-user-001',       // any stable ID for the demo visitor
+    bannerPlacements: ['home_hero_banner'] // Banner placement IDs created in Braze
+  };
+</script>
+
+<header class="site">
+  <div class="wrap">
+    <a class="logo" href="#">Kettle <span>&amp;</span> Crumb</a>
+    <nav>
+      <a href="#menu">Menu</a>
+      <a href="#feed">For you</a>
+      <a href="#about">About</a>
+    </nav>
+    <button class="cart-btn" id="cartBtn">Cart <b id="cartCount">0</b></button>
+  </div>
+</header>
+
+<div class="notice" id="setupNotice" style="display:none">
+  <div class="wrap">
+    <strong>Demo mode.</strong> No Braze API key is configured yet, so the Content Cards and in-app message below are simulated.
+    Add your key and endpoint in the <code>BRAZE_CONFIG</code> block at the top of this file to go live.
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- Banner placement: Braze renders Banners into this slot -->
+  <div class="banner-slot" id="banner-home_hero_banner">
+    <div class="banner-placeholder">Braze Banner placement <code>home_hero_banner</code> · a live Banner appears here</div>
+  </div>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div>
+      <h1>Coffee made slowly.<br>Bread made daily.</h1>
+      <p>Kettle &amp; Crumb is a neighborhood café roasting single-origin beans and baking sourdough every morning at six.</p>
+      <a class="btn" href="#menu">See today's menu</a>
+      <a class="btn ghost" href="#about">Our story</a>
+    </div>
+    <div class="hero-art">☕🥐</div>
+  </section>
+
+  <!-- Menu + Content Cards -->
+  <div class="layout" id="menu">
+    <section class="block">
+      <div class="section-title">
+        <h2>This week's menu</h2>
+        <span class="muted">Adding to cart fires a Braze custom event</span>
+      </div>
+      <div class="menu" id="menuGrid"></div>
+    </section>
+
+    <aside class="block" id="feed">
+      <div class="feed">
+        <div class="feed-head">For you</div>
+        <div id="cards"><p class="muted">Loading your feed…</p></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- About -->
+  <section class="block" id="about">
+    <div class="about">
+      <h2>Small team. Big breakfast.</h2>
+      <p>We started Kettle &amp; Crumb in a converted bakery with one espresso machine and a very stubborn sourdough starter. Today we work with twelve farmers and roasters we know by name.</p>
+      <div class="stats">
+        <div><strong>6:00</strong>Bread out of the oven</div>
+        <div><strong>12</strong>Partner farms</div>
+        <div><strong>4,000+</strong>Regulars</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>© Kettle &amp; Crumb · 14 Larch Street · Hours 7:00–18:00 · Fictional company for demo purposes</footer>
+
+<!-- Demo-only in-app message (fallback when no API key) -->
+<div class="mock-iam" id="mockIam">
+  <div class="box">
+    <h3>Try the Autumn Blend 🍂</h3>
+    <p>Get 15% off your next order when you check out today.</p>
+    <button class="btn" id="mockIamClose">Got it</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Presenter panel -->
+<button class="panel-toggle" id="panelToggle">Braze demo panel</button>
+<div class="panel" id="panel">
+  <h4>SDK status</h4>
+  <div class="row"><span>Mode</span><strong id="stMode">–</strong></div>
+  <div class="row"><span>SDK loaded</span><strong id="stLoaded">–</strong></div>
+  <div class="row"><span>User ID</span><strong id="stUser">–</strong></div>
+  <div class="row"><span>Content Cards</span><strong id="stCards">0</strong></div>
+  <div class="row"><span>Banner placements</span><strong id="stBanners">–</strong></div>
+
+  <div class="btns">
+    <button id="btnEvent">Log custom event “viewed_promo” (triggers IAM)</button>
+    <button id="btnRefreshCards">Refresh Content Cards</button>
+    <button id="btnRefreshBanners">Refresh Banners</button>
+    <button id="btnFlush">Log a purchase event</button>
+  </div>
+
+  <h4>Sign in as a visitor</h4>
+  <form id="signInForm">
+    <input type="email" id="emailInput" placeholder="you@example.com" required>
+    <button class="mini" type="submit">Sign in</button>
+  </form>
+
+  <h4 style="margin-top:14px">SDK log</h4>
+  <pre id="log"></pre>
+</div>
+
+<script>
+(function () {
+  const cfg = window.BRAZE_CONFIG;
+  const isPlaceholder = cfg.apiKey.startsWith('YOUR-') || cfg.baseUrl.startsWith('YOUR-');
+  const $ = (id) => document.getElementById(id);
+  const logEl = $('log');
+  const seenImpressions = new Set();
+
+  // ---------- helpers ----------
+  function log(msg) {
+    const t = new Date().toLocaleTimeString();
+    logEl.textContent = `[${t}] ${msg}\n` + logEl.textContent;
+  }
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function setStatus(id, val) { $(id).textContent = val; }
+
+  // ---------- menu ----------
+  const menu = [
+    { id: 'autumn-latte', emoji: '☕', name: 'Autumn Latte', desc: 'Oat milk, cinnamon, house espresso.', price: '€4.20' },
+    { id: 'cold-brew', emoji: '🧊', name: 'Cold Brew', desc: 'Steeped 18 hours, served over ice.', price: '€3.80' },
+    { id: 'sourdough', emoji: '🍞', name: 'Country Sourdough', desc: 'Three-day ferment, baked at dawn.', price: '€6.50' },
+    { id: 'croissant', emoji: '🥐', name: 'Brown Butter Croissant', desc: 'Laminated by hand, twelve layers.', price: '€3.40' }
+  ];
+  const grid = $('menuGrid');
+  menu.forEach(item => {
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.innerHTML = `
+      <div>
+        <div class="emoji">${item.emoji}</div>
+        <h3>${esc(item.name)}</h3>
+        <p>${esc(item.desc)}</p>
+      </div>
+      <div class="item-foot">
+        <span class="price">${esc(item.price)}</span>
+        <button class="add" data-id="${esc(item.id)}">Add to cart</button>
+      </div>`;
+    grid.appendChild(el);
+  });
+
+  let cart = 0;
+  let mockCards = [
+    { id: 'm1', title: 'Autumn Blend is back', description: 'Cinnamon, orange peel and a little brown sugar. Only until the first frost.', image: '', url: '#menu', linkText: 'See the menu', dismissible: true, dismissed: false,
+      logImpression() {}, logClick() {}, dismiss() { this.dismissed = true; renderCards(mockCards); } },
+    { id: 'm2', title: 'Loyalty: 5th coffee is on us', description: 'Show this card at the counter and your fifth drink is free this month.', image: '', url: '#', linkText: 'Learn more', dismissible: true, dismissed: false,
+      logImpression() {}, logClick() {}, dismiss() { this.dismissed = true; renderCards(mockCards); } },
+    { id: 'm3', title: 'Saturday bread workshop', description: 'Learn to shape a loaf with our head baker. Four seats left.', image: '', url: '#', linkText: 'Reserve a seat', dismissible: false, dismissed: false,
+      logImpression() {}, logClick() {}, dismiss() {} }
+  ];
+
+  function renderCards(cards) {
+    const box = $('cards');
+    const visible = cards.filter(c => !c.dismissed);
+    setStatus('stCards', visible.length);
+    box.innerHTML = '';
+    if (!visible.length) {
+      box.innerHTML = '<p class="muted">No cards right now. Publish a Content Card campaign in Braze and it shows up here.</p>';
+      return;
+    }
+    visible.forEach(card => {
+      const key = card.id;
+      if (!seenImpressions.has(key)) { card.logImpression(); seenImpressions.add(key); }
+
+      const el = document.createElement('article');
+      el.className = 'card';
+      el.innerHTML = `
+        ${card.image ? `<img src="${esc(card.image)}" alt="">` : ''}
+        <div class="card-body">
+          <span class="tag">${isPlaceholder ? 'Sample' : 'Braze'}</span>
+          <h4>${esc(card.title)}</h4>
+          <p>${esc(card.description)}</p>
+          <div class="card-actions">
+            ${card.url ? `<a href="${esc(card.url)}" data-link>${esc(card.linkText || 'Learn more')}</a>` : ''}
+            ${card.dismissible ? '<button data-dismiss>Dismiss</button>' : ''}
+          </div>
+        </div>`;
+      const link = el.querySelector('[data-link]');
+      if (link) link.addEventListener('click', () => card.logClick());
+      const dis = el.querySelector('[data-dismiss]');
+      if (dis) dis.addEventListener('click', () => card.dismiss());
+      box.appendChild(el);
+    });
+  }
+
+  // ---------- cart + custom events ----------
+  grid.addEventListener('click', (e) => {
+    const btn = e.target.closest('.add');
+    if (!btn) return;
+    const item = menu.find(m => m.id === btn.dataset.id);
+    cart += 1;
+    $('cartCount').textContent = cart;
+    toast(`Added ${item.name} to your cart`);
+    log(`logCustomEvent("added_to_cart", { product: "${item.id}" })`);
+    if (isPlaceholder) {
+      if (cart === 2) $('mockIam').classList.add('open');
+    } else {
+      braze.logCustomEvent('added_to_cart', { product: item.id });
+    }
+  });
+  $('mockIamClose').addEventListener('click', () => $('mockIam').classList.remove('open'));
+
+  // ---------- presenter panel ----------
+  $('panelToggle').addEventListener('click', () => $('panel').classList.toggle('open'));
+
+  $('btnEvent').addEventListener('click', () => {
+    if (isPlaceholder) { $('mockIam').classList.add('open'); log('Simulated: custom event viewed_promo'); return; }
+    braze.logCustomEvent('viewed_promo', { source: 'demo_panel' });
+    log('logCustomEvent("viewed_promo") sent. An in-app message fires if a campaign is triggered by it.');
+  });
+  $('btnRefreshCards').addEventListener('click', () => {
+    if (isPlaceholder) { renderCards(mockCards); log('Simulated: Content Cards refresh'); return; }
+    braze.requestContentCardsRefresh();
+    log('requestContentCardsRefresh() called');
+  });
+  $('btnRefreshBanners').addEventListener('click', () => {
+    if (isPlaceholder) { log('Simulated: Banner refresh (add API key to fetch live Banners)'); return; }
+    braze.requestBannersRefresh(cfg.bannerPlacements);
+    log(`requestBannersRefresh(${JSON.stringify(cfg.bannerPlacements)}) called`);
+  });
+  $('btnFlush').addEventListener('click', () => {
+    if (isPlaceholder) { log('Simulated: purchase event'); return; }
+    braze.logPurchase('autumn-latte', 4.2, 'EUR', 1);
+    log('logPurchase("autumn-latte", 4.20 EUR) sent');
+  });
+  $('signInForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = $('emailInput').value.trim();
+    if (isPlaceholder) { setStatus('stUser', email); log(`Simulated: changeUser("${email}")`); toast(`Signed in as ${email}`); return; }
+    braze.changeUser(email);
+    try { braze.getUser().setEmail(email); } catch (err) { log('setEmail skipped: ' + err.message); }
+    setStatus('stUser', email);
+    log(`changeUser("${email}")`);
+    braze.requestContentCardsRefresh();
+    toast(`Signed in as ${email}`);
+  });
+
+  // ---------- SDK bootstrap ----------
+  function startDemoMode() {
+    $('setupNotice').style.display = 'block';
+    setStatus('stMode', 'Demo (simulated)');
+    setStatus('stLoaded', window.braze ? 'Yes' : 'No (blocked)');
+    setStatus('stUser', cfg.demoUserId);
+    setStatus('stBanners', 'Simulated');
+    renderCards(mockCards);
+    log('No API key set: running with simulated Content Cards and in-app message.');
+  }
+
+  function startBraze() {
+    setStatus('stMode', 'Live');
+    setStatus('stLoaded', 'Yes');
+    setStatus('stUser', cfg.demoUserId);
+    setStatus('stBanners', cfg.bannerPlacements.join(', '));
+
+    braze.initialize(cfg.apiKey, {
+      baseUrl: cfg.baseUrl,
+      enableLogging: true,            // turn off before showing a public site
+      allowUserSuppliedJavascript: true, // needed for HTML in-app messages and Banners
+      openCardsInNewTab: true
+    });
+
+    // In-app messages: display automatically when a campaign is triggered
+    braze.automaticallyShowInAppMessages();
+
+    // Content Cards: render the feed whenever Braze updates it
+    braze.subscribeToContentCardsUpdates((cards) => renderCards(cards));
+
+    // Banners: subscribe before refreshing so the SDK can publish placement updates
+    braze.subscribeToBannersEvents(() => log('Banner update received'));
+
+    braze.changeUser(cfg.demoUserId);
+    braze.requestContentCardsRefresh();
+    braze.requestBannersRefresh(cfg.bannerPlacements);
+
+    // openSession should be called last
+    braze.openSession();
+    log('SDK initialized, user changed, session opened.');
+  }
+
+  // Wait for the CDN script to be ready
+  window.addEventListener('load', () => {
+    setStatus('stLoaded', window.braze ? 'Yes' : 'No');
+    if (!window.braze) {
+      // SDK blocked or unreachable (e.g. a sandboxed preview): keep the page usable in demo mode
+      startDemoMode();
+      log('Braze SDK could not load from the CDN, so the page is running in demo mode.');
+      return;
+    }
+    if (isPlaceholder) startDemoMode();
+    else startBraze();
+  });
+})();
+</script>
+</body>
+</html>
