@@ -364,7 +364,11 @@
       logImpression() {}, logClick() {}, dismiss() {} }
   ];
 
-  function renderCards(cards) {
+  function renderCards(input) {
+    // The SDK may pass an array or an object that holds the array; accept both
+    const cards = Array.isArray(input)
+      ? input
+      : (input && (input.cards || input.contentCards)) || [];
     const box = $('cards');
     const visible = cards.filter(c => !c.dismissed);
     setStatus('stCards', visible.length);
@@ -442,10 +446,13 @@
     e.preventDefault();
     const email = $('emailInput').value.trim();
     if (isPlaceholder) { setStatus('stUser', email); log(`Simulated: changeUser("${email}")`); toast(`Signed in as ${email}`); return; }
+    try { localStorage.setItem('kc-demo-user', email); } catch (err) { /* storage unavailable */ }
     braze.changeUser(email);
     try { braze.getUser().setEmail(email); } catch (err) { log('setEmail skipped: ' + err.message); }
+    // Start a new session for this user so session-triggered campaigns can match
+    braze.openSession();
     setStatus('stUser', email);
-    log(`changeUser("${email}")`);
+    log(`changeUser("${email}") and openSession() called`);
     braze.requestContentCardsRefresh();
     toast(`Signed in as ${email}`);
   });
@@ -486,7 +493,12 @@
     // Content Cards: render the feed whenever Braze updates it
     step('subscribeToContentCardsUpdates', () => braze.subscribeToContentCardsUpdates((cards) => renderCards(cards)));
 
-    step('changeUser', () => braze.changeUser(cfg.demoUserId));
+    // Keep the last signed-in visitor across reloads; fall back to the demo user
+    let savedUser = null;
+    try { savedUser = localStorage.getItem('kc-demo-user'); } catch (err) { /* storage unavailable */ }
+    const activeUser = savedUser || cfg.demoUserId;
+    setStatus('stUser', activeUser);
+    step('changeUser', () => braze.changeUser(activeUser));
 
     // Banners: subscribe before refreshing so the SDK can publish placement updates
     step('subscribeToBanners', () => {
