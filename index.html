@@ -364,6 +364,23 @@
       logImpression() {}, logClick() {}, dismiss() {} }
   ];
 
+  // Banners: insert each placement's Banner into its slot (docs: getBanner + insertBanner).
+  function renderBanners() {
+    if (!window.braze || typeof braze.getBanner !== 'function' || typeof braze.insertBanner !== 'function') return;
+    (cfg.bannerPlacements || []).forEach(id => {
+      const slot = document.getElementById('banner-' + id);
+      if (!slot) return;
+      try {
+        const banner = braze.getBanner(id);
+        if (!banner || banner.isControl) { log('No live Banner for ' + id + ' for this visitor'); return; }
+        braze.insertBanner(banner, slot);
+        log('Banner inserted into ' + id);
+      } catch (err) {
+        log('ERROR inserting banner ' + id + ': ' + (err && err.message ? err.message : err));
+      }
+    });
+  }
+
   // Logging helpers: use the card's own method if it has one, otherwise the SDK function.
   const dismissedIds = new Set();
   function sdkCall(name, args) {
@@ -528,9 +545,9 @@
     step('subscribeToBanners', () => {
       // Use whichever banner subscription this SDK build provides
       if (typeof braze.subscribeToBannersEvents === 'function') {
-        braze.subscribeToBannersEvents(() => log('Banner update received'));
+        braze.subscribeToBannersEvents(() => { log('Banner update received'); renderBanners(); });
       } else if (typeof braze.subscribeToBannersUpdates === 'function') {
-        braze.subscribeToBannersUpdates(() => log('Banner update received'));
+        braze.subscribeToBannersUpdates(() => { log('Banner update received'); renderBanners(); });
       } else {
         log('This SDK build has no banner subscription method. Banners still refresh on request.');
       }
