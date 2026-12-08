@@ -489,7 +489,16 @@
     step('changeUser', () => braze.changeUser(cfg.demoUserId));
 
     // Banners: subscribe before refreshing so the SDK can publish placement updates
-    step('subscribeToBannersEvents', () => braze.subscribeToBannersEvents(() => log('Banner update received')));
+    step('subscribeToBanners', () => {
+      // Use whichever banner subscription this SDK build provides
+      if (typeof braze.subscribeToBannersEvents === 'function') {
+        braze.subscribeToBannersEvents(() => log('Banner update received'));
+      } else if (typeof braze.subscribeToBannersUpdates === 'function') {
+        braze.subscribeToBannersUpdates(() => log('Banner update received'));
+      } else {
+        log('This SDK build has no banner subscription method. Banners still refresh on request.');
+      }
+    });
     step('requestContentCardsRefresh', () => braze.requestContentCardsRefresh());
     step('requestBannersRefresh', () => braze.requestBannersRefresh(cfg.bannerPlacements));
 
