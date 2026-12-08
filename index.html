@@ -364,13 +364,37 @@
       logImpression() {}, logClick() {}, dismiss() {} }
   ];
 
+  // Logging helpers: use the card's own method if it has one, otherwise the SDK function.
+  const dismissedIds = new Set();
+  function sdkCall(name, args) {
+    if (window.braze && typeof braze[name] === 'function') { braze[name](...args); return true; }
+    return false;
+  }
+  function logImpression(card) {
+    if (typeof card.logImpression === 'function') return card.logImpression();
+    if (!sdkCall('logCardImpressions', [[card]])) log('No impression logger found in this SDK build');
+  }
+  function logClick(card) {
+    if (typeof card.logClick === 'function') return card.logClick();
+    if (!sdkCall('logContentCardClick', [card])) sdkCall('logCardClick', [card]);
+  }
+  function dismissCard(card) {
+    if (typeof card.dismiss === 'function') card.dismiss();
+    else if (typeof card.dismissCard === 'function') card.dismissCard();
+    else sdkCall('logCardDismissal', [card]);
+    dismissedIds.add(card.id);
+    renderCards(lastCards);
+  }
+  let lastCards = [];
+
   function renderCards(input) {
+    lastCards = Array.isArray(input) ? input : (input && (input.cards || input.contentCards)) || [];
     // The SDK may pass an array or an object that holds the array; accept both
     const cards = Array.isArray(input)
       ? input
       : (input && (input.cards || input.contentCards)) || [];
     const box = $('cards');
-    const visible = cards.filter(c => !c.dismissed);
+    const visible = cards.filter(c => !c.dismissed && !dismissedIds.has(c.id));
     setStatus('stCards', visible.length);
     box.innerHTML = '';
     if (!visible.length) {
@@ -379,7 +403,7 @@
     }
     visible.forEach(card => {
       const key = card.id;
-      if (!seenImpressions.has(key)) { card.logImpression(); seenImpressions.add(key); }
+      if (!seenImpressions.has(key)) { logImpression(card); seenImpressions.add(key); }
 
       const el = document.createElement('article');
       el.className = 'card';
@@ -395,9 +419,9 @@
           </div>
         </div>`;
       const link = el.querySelector('[data-link]');
-      if (link) link.addEventListener('click', () => card.logClick());
+      if (link) link.addEventListener('click', () => logClick(card));
       const dis = el.querySelector('[data-dismiss]');
-      if (dis) dis.addEventListener('click', () => card.dismiss());
+      if (dis) dis.addEventListener('click', () => dismissCard(card));
       box.appendChild(el);
     });
   }
