@@ -506,7 +506,7 @@
 
     step('initialize', () => braze.initialize(cfg.apiKey, {
       baseUrl: cfg.baseUrl,
-      enableLogging: true,            // turn off before showing a public site
+      enableLogging: false,           // set to true while debugging
       allowUserSuppliedJavascript: true, // needed for HTML in-app messages and Banners
       openCardsInNewTab: true
     }));
