@@ -467,29 +467,35 @@
     setStatus('stUser', cfg.demoUserId);
     setStatus('stBanners', cfg.bannerPlacements.join(', '));
 
-    braze.initialize(cfg.apiKey, {
+    // Run each step separately so one failure cannot stop the others (e.g. openSession)
+    const step = (name, fn) => {
+      try { fn(); }
+      catch (err) { log('ERROR in ' + name + ': ' + (err && err.message ? err.message : err)); }
+    };
+
+    step('initialize', () => braze.initialize(cfg.apiKey, {
       baseUrl: cfg.baseUrl,
       enableLogging: true,            // turn off before showing a public site
       allowUserSuppliedJavascript: true, // needed for HTML in-app messages and Banners
       openCardsInNewTab: true
-    });
+    }));
 
     // In-app messages: display automatically when a campaign is triggered
-    braze.automaticallyShowInAppMessages();
+    step('automaticallyShowInAppMessages', () => braze.automaticallyShowInAppMessages());
 
     // Content Cards: render the feed whenever Braze updates it
-    braze.subscribeToContentCardsUpdates((cards) => renderCards(cards));
+    step('subscribeToContentCardsUpdates', () => braze.subscribeToContentCardsUpdates((cards) => renderCards(cards)));
+
+    step('changeUser', () => braze.changeUser(cfg.demoUserId));
 
     // Banners: subscribe before refreshing so the SDK can publish placement updates
-    braze.subscribeToBannersEvents(() => log('Banner update received'));
-
-    braze.changeUser(cfg.demoUserId);
-    braze.requestContentCardsRefresh();
-    braze.requestBannersRefresh(cfg.bannerPlacements);
+    step('subscribeToBannersEvents', () => braze.subscribeToBannersEvents(() => log('Banner update received')));
+    step('requestContentCardsRefresh', () => braze.requestContentCardsRefresh());
+    step('requestBannersRefresh', () => braze.requestBannersRefresh(cfg.bannerPlacements));
 
     // openSession should be called last
-    braze.openSession();
-    log('SDK initialized, user changed, session opened.');
+    step('openSession', () => braze.openSession());
+    log('SDK start-up finished. Check any ERROR lines above.');
   }
 
   // Wait for the CDN script to be ready
